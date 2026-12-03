@@ -1,0 +1,44 @@
+syntax = "proto3";
+package videoplatform.storage;
+option java_package = "com.videoplatform.contracts.grpc.storage";
+option java_multiple_files = true;
+option java_outer_classname = "StorageProto";
+
+service StorageService {
+  rpc UploadFile(stream UploadChunk) returns (UploadResponse);
+  rpc DownloadFile(FileRequest) returns (stream FileChunk);
+  rpc GetFileInfo(FileRequest) returns (FileInfo);
+  rpc DeleteFile(FileRequest) returns (DeleteResponse);
+}
+
+message FileRef {
+  string video_id = 1;
+  string filename = 2;
+}
+message FileMetadata {
+  FileRef file = 1;
+  optional int64 size_bytes = 2;
+}
+message UploadChunk {
+  oneof payload {
+    FileMetadata metadata = 1;
+    bytes data = 2;
+  }
+}
+message UploadResponse {
+  FileInfo info = 1;
+}
+message FileRequest {
+  FileRef file = 1;
+}
+message FileChunk {
+  bytes data = 1;
+}
+message FileInfo {
+  FileRef file = 1;
+  int64 size_bytes = 2;
+  string content_type = 3;
+}
+message DeleteResponse {
+  bool deleted = 1;
+}

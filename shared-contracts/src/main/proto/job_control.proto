@@ -1,0 +1,64 @@
+syntax = "proto3";
+package videoplatform.jobcontrol;
+option java_package = "com.videoplatform.contracts.grpc.jobcontrol";
+option java_multiple_files = true;
+option java_outer_classname = "JobControlProto";
+import "storage.proto";
+
+service JobControlService {
+  rpc StartJob(StartJobRequest) returns (StartJobResponse);
+  rpc UpdateProgress(ProgressRequest) returns (JobResponse);
+  rpc CompleteJob(CompletionRequest) returns (JobResponse);
+  rpc FailJob(FailureRequest) returns (JobResponse);
+}
+
+enum StartDecision {
+  START_DECISION_UNSPECIFIED = 0;
+  EXECUTE = 1;
+  ALREADY_FINALIZED = 2;
+  BUSY = 3;
+  RETRY_LATER = 4;
+}
+message StartJobRequest {
+  string job_id = 1;
+  string worker_id = 2;
+  int32 delivery_count = 3;
+}
+message StartJobResponse {
+  StartDecision decision = 1;
+  string attempt_id = 2;
+  videoplatform.storage.FileRef original = 3;
+  videoplatform.storage.FileRef output = 4;
+  int32 lease_seconds = 5;
+}
+message AttemptRef {
+  string job_id = 1;
+  string worker_id = 2;
+  string attempt_id = 3;
+}
+message ProgressRequest {
+  AttemptRef attempt = 1;
+  int32 progress = 2;
+}
+message AnalysisResult {
+  int32 width = 1;
+  int32 height = 2;
+  double duration_seconds = 3;
+  bool has_audio = 4;
+  videoplatform.storage.FileRef thumbnail = 5;
+}
+message CompletionRequest {
+  AttemptRef attempt = 1;
+  oneof result {
+    AnalysisResult analysis = 2;
+    videoplatform.storage.FileRef output = 3;
+  }
+}
+message FailureRequest {
+  AttemptRef attempt = 1;
+  string error_code = 2;
+  string message = 3;
+}
+message JobResponse {
+  bool accepted = 1;
+}
