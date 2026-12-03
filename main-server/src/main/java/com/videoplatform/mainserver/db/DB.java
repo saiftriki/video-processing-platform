@@ -163,6 +163,21 @@ public final class DB {
         users.put(user.id(), user); dirtyFiles.add(DataFile.USERS); persist(DataFile.USERS);
     }
     public synchronized Optional<Video> findVideo(String id) { return Optional.ofNullable(videos.get(id)); }
+    public synchronized List<Video> findAllVideos() { return List.copyOf(videos.values()); }
+
+    public synchronized Optional<ProcessingState> findFinalizedState(String jobId) {
+        if (jobId == null) return Optional.empty();
+        for (Video video : videos.values()) {
+            List<ProcessingState> states = new java.util.ArrayList<>(video.resizes().values());
+            states.add(video.analysis());
+            states.add(video.extractedAudio());
+            for (ProcessingState current : states) {
+                if (jobId.equals(current.jobId()) && (current.status() == ProcessingStatus.COMPLETED
+                        || current.status() == ProcessingStatus.FAILED)) return Optional.of(current);
+            }
+        }
+        return Optional.empty();
+    }
     public synchronized List<Video> findVideosByUser(int userId) {
         return videos.values().stream().filter(video -> video.userId() == userId).toList();
     }
@@ -235,7 +250,15 @@ public final class DB {
                 persist(DataFile.JOBS);
                 Video existingVideo = videos.get(job.videoId());
                 ProcessingState existingState = state(existingVideo, job);
-                if (existingState != null && id.equals(existingState.jobId()) && existingState.status() == ProcessingStatus.QUEUED) {
+                if (existingState == null || !id.equals(existingState.jobId())
+                        || (existingState.status() != ProcessingStatus.QUEUED
+                        && existingState.status() != ProcessingStatus.PROCESSING)) {
+                    throw new IllegalStateException("Job is no longer active");
+                }
+                if (existingState != null && id.equals(existingState.jobId())
+                        && (existingState.status() == ProcessingStatus.QUEUED
+                        || (existingState.status() == ProcessingStatus.PROCESSING
+                        && !job.attemptId().equals(existingState.attemptId())))) {
                     videos.put(existingVideo.videoId(), withState(existingVideo, job,
                             new ProcessingState(ProcessingStatus.PROCESSING, 0, id, job.attemptId(), null)));
                     dirtyFiles.add(DataFile.VIDEOS);
@@ -341,6 +364,32 @@ public final class DB {
         jobs.put(id, new Job(id, videoId, JobType.ANALYZE_VIDEO, new JobParameters(null, null),
                 ProcessingStatus.QUEUED, false, null, null, 0, null, createdAt));
         dirtyFiles.add(DataFile.JOBS); persist(DataFile.JOBS);
+    }
+
+    public synchronized void failMissingJob(String videoId, JobType type, JobParameters parameters,
+                                            String expectedJobId, String error) throws IOException {
+        Video video = videos.get(videoId);
+        if (video == null || type == null || parameters == null || !uuid(expectedJobId) || blank(error)) {
+            throw new IllegalArgumentException("Invalid missing job");
+        }
+        if (jobs.containsKey(expectedJobId)) throw new IllegalStateException("Job exists");
+        Job reference = new Job(expectedJobId, videoId, type, parameters, ProcessingStatus.QUEUED,
+                false, null, null, 0, null, Instant.now());
+        if (!validJob(reference)) throw new IllegalArgumentException("Invalid parameters");
+        ProcessingState current = state(video, reference);
+        if (current != null && expectedJobId.equals(current.jobId()) && current.status() == ProcessingStatus.FAILED
+                && error.equals(current.error())) {
+            persist(DataFile.VIDEOS);
+            return;
+        }
+        if (current == null || !expectedJobId.equals(current.jobId())
+                || (current.status() != ProcessingStatus.QUEUED && current.status() != ProcessingStatus.PROCESSING)) {
+            throw new IllegalStateException("Treatment was replaced");
+        }
+        videos.put(videoId, withState(video, reference, new ProcessingState(ProcessingStatus.FAILED,
+                current.progress(), expectedJobId, current.attemptId(), error)));
+        dirtyFiles.add(DataFile.VIDEOS);
+        persist(DataFile.VIDEOS);
     }
 
     private void finish(String id, String workerId, String attemptId, ProcessingStatus status, String error,

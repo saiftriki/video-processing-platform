@@ -20,9 +20,93 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DBTest {
     @TempDir Path directory;
+
+    @Test
+    void keepsFailedStateWhenQueuedJobHasDifferentId() throws Exception {
+        JsonFileStore store = new JsonFileStore(directory);
+        store.save("users.json", List.of(new User(1, "User", "user", "hash")));
+        store.save("sessions.json", List.of());
+        String videoId = UUID.randomUUID().toString();
+        String failedJobId = UUID.randomUUID().toString();
+        String queuedJobId = UUID.randomUUID().toString();
+        ProcessingState done = new ProcessingState(ProcessingStatus.COMPLETED, 100, null, null, null);
+        ProcessingState failed = new ProcessingState(ProcessingStatus.FAILED, 25, failedJobId,
+                UUID.randomUUID().toString(), "PROCESSING_FAILED");
+        Video video = new Video(1, videoId, "clip", "mp4", 1, new Dimensions(1920, 1080), 10.0,
+                true, done, failed, Map.of());
+        Job queued = new Job(queuedJobId, videoId, JobType.EXTRACT_AUDIO, new JobParameters(null, null),
+                ProcessingStatus.QUEUED, false, null, null, 0, null, Instant.now());
+        store.save("videos.json", List.of(video));
+        store.save("jobs.json", List.of(queued));
+        DB db = new DB(directory);
+        assertThrows(IllegalStateException.class, () -> db.restoreQueuedState(queuedJobId));
+        assertEquals(failed, db.findVideo(videoId).orElseThrow().extractedAudio());
+        assertEquals(queued, db.findJob(queuedJobId).orElseThrow());
+        assertEquals(failed, new DB(directory).findVideo(videoId).orElseThrow().extractedAudio());
+    }
+
+    @Test
+    void retriesStartAfterVideoWriteFailure() throws Exception {
+        JsonFileStore store = new JsonFileStore(directory);
+        store.save("users.json", List.of(new User(1, "User", "user", "hash")));
+        store.save("sessions.json", List.of());
+        String videoId = UUID.randomUUID().toString();
+        String jobId = UUID.randomUUID().toString();
+        String oldAttempt = UUID.randomUUID().toString();
+        String newAttempt = UUID.randomUUID().toString();
+        ProcessingState done = new ProcessingState(ProcessingStatus.COMPLETED, 100, null, null, null);
+        ProcessingState processing = new ProcessingState(ProcessingStatus.PROCESSING, 40, jobId, oldAttempt, null);
+        Video video = new Video(1, videoId, "clip", "mp4", 1, new Dimensions(1920, 1080), 10.0, true,
+                done, processing, Map.of());
+        Job oldJob = new Job(jobId, videoId, JobType.EXTRACT_AUDIO, new JobParameters(null, null),
+                ProcessingStatus.PROCESSING, true, "old-worker", oldAttempt, 1,
+                Instant.now().minusSeconds(30), Instant.now().minusSeconds(60));
+        store.save("videos.json", List.of(video));
+        store.save("jobs.json", List.of(oldJob));
+        DB db = new DB(directory);
+        Path videoFile = directory.resolve("videos.json");
+        String original = Files.readString(videoFile);
+        Files.delete(videoFile);
+        Files.createDirectory(videoFile);
+        assertThrows(java.io.IOException.class, () -> db.startJob(jobId, "new-worker", 2, newAttempt,
+                Instant.now().plusSeconds(30)));
+        Files.delete(videoFile);
+        Files.writeString(videoFile, original);
+        db.startJob(jobId, "new-worker", 2, newAttempt, Instant.now().plusSeconds(30));
+        db.updateProgress(jobId, "new-worker", newAttempt, 7, Instant.now().plusSeconds(30));
+        assertEquals(newAttempt, db.findVideo(videoId).orElseThrow().extractedAudio().attemptId());
+        assertEquals(7, db.findVideo(videoId).orElseThrow().extractedAudio().progress());
+    }
+
+    @Test
+    void repairsMissingJobWithoutModifyingNewerTreatment() throws Exception {
+        JsonFileStore store = new JsonFileStore(directory);
+        store.save("users.json", List.of(new User(1, "User", "user", "hash")));
+        store.save("sessions.json", List.of());
+        String videoId = UUID.randomUUID().toString();
+        String jobId = UUID.randomUUID().toString();
+        ProcessingState done = new ProcessingState(ProcessingStatus.COMPLETED, 100, null, null, null);
+        ProcessingState queued = new ProcessingState(ProcessingStatus.QUEUED, 0, jobId, null, null);
+        Video video = new Video(1, videoId, "clip", "mp4", 1, new Dimensions(1920, 1080), 10.0, true,
+                done, queued, Map.of());
+        store.save("videos.json", List.of(video));
+        store.save("jobs.json", List.of());
+        DB db = new DB(directory);
+        assertEquals(List.of(video), db.findAllVideos());
+        assertThrows(UnsupportedOperationException.class, () -> db.findAllVideos().clear());
+        JobParameters empty = new JobParameters(null, null);
+        assertThrows(IllegalStateException.class, () -> db.failMissingJob(videoId, JobType.EXTRACT_AUDIO,
+                empty, UUID.randomUUID().toString(), "MISSING_JOB"));
+        db.failMissingJob(videoId, JobType.EXTRACT_AUDIO, empty, jobId, "MISSING_JOB");
+        db.failMissingJob(videoId, JobType.EXTRACT_AUDIO, empty, jobId, "MISSING_JOB");
+        DB reloaded = new DB(directory);
+        assertEquals(ProcessingStatus.FAILED, reloaded.findFinalizedState(jobId).orElseThrow().status());
+        assertTrue(reloaded.findFinalizedState(UUID.randomUUID().toString()).isEmpty());
+    }
 
     @Test
     void recoversAfterJobWriteFailure() throws Exception {
