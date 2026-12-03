@@ -1,0 +1,35 @@
+# java and maven
+target/
+*.class
+
+# ide
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# frontend
+node_modules/
+dist/
+
+# runtime
+/data/
+/storage/
+/temp/
+/runtime/
+*.part
+*.log
+*.lock
+
+# local configuration
+.env
+.env.*
+!.env.example
+*.local.properties
+/config/local/
+
+# operating system
+.DS_Store
+Thumbs.db
