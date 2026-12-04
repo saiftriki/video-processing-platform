@@ -38,9 +38,10 @@ public record WorkerConfig(String workerId, Path tempDirectory, long progressInt
         }
         String id = properties.getProperty("worker.id");
         if ("auto".equals(id)) id = UUID.randomUUID().toString();
+        else id = id + "-" + UUID.randomUUID();
         long maxSize = Long.parseLong(properties.getProperty("worker.maxOutputSizeBytes"));
         StorageConfig storage = new StorageConfig(properties.getProperty("storage.host"), Integer.parseInt(properties.getProperty("storage.port")),
-                maxSize, Integer.parseInt(properties.getProperty("storage.chunkSizeBytes")), Integer.parseInt(properties.getProperty("grpc.maxInboundMessageSize")),
+                2147483648L, Integer.parseInt(properties.getProperty("storage.chunkSizeBytes")), Integer.parseInt(properties.getProperty("grpc.maxInboundMessageSize")),
                 Long.parseLong(properties.getProperty("grpc.unaryTimeoutSeconds")), Long.parseLong(properties.getProperty("grpc.transferTimeoutSeconds")));
         return new WorkerConfig(id, Path.of(properties.getProperty("worker.tempDirectory")), Long.parseLong(properties.getProperty("worker.progressIntervalMillis")),
                 Long.parseLong(properties.getProperty("worker.processTimeoutSeconds")), Long.parseLong(properties.getProperty("worker.busyWaitSeconds")), maxSize,
