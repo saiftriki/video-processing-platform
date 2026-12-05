@@ -59,7 +59,8 @@ public final class MediaProcessor {
     }
 
     public void createThumbnail(Path input, Path output) throws IOException {
-        runner.run(List.of(ffmpeg, "-hide_banner", "-nostdin", "-n", "-protocol_whitelist", "file,pipe", "-i", input.toString(), "-map", "0:V:0", "-frames:v", "1", "-vf", "scale=320:-2", "-update", "1", output.toString()), timeout, output, maxOutputSize);
+        String position = probe(input).durationSeconds() > 4 ? "3" : "0";
+        runner.run(List.of(ffmpeg, "-hide_banner", "-nostdin", "-n", "-protocol_whitelist", "file,pipe", "-ss", position, "-i", input.toString(), "-map", "0:V:0", "-frames:v", "1", "-vf", "scale=320:-2", "-update", "1", output.toString()), timeout, output, maxOutputSize);
         requireOutput(output);
     }
 

@@ -33,22 +33,24 @@ Le Main Server sert ensuite le contenu de `web-client/dist`. Relancer le build d
 
 ## Démarrer
 
-Ouvrir quatre terminaux à la racine et lancer, dans cet ordre :
+Pour tout démarrer depuis la racine, utiliser `bash dev/services.sh all`. Les journaux sont dans `runtime/services/`. Pour arrêter ces services, utiliser `bash dev/services.sh stop`. Le worker est contrôlé par sa présence, sans vérification de disponibilité JMS.
+
+Pour lancer les services individuellement, ouvrir quatre terminaux à la racine et lancer, dans cet ordre :
 
 ```bash
-bash dev/demarrer.sh broker
+bash dev/services.sh broker
 ```
 
 Attendre le démarrage d'Artemis, puis dans un deuxième terminal :
 
 ```bash
-bash dev/demarrer.sh storage
+bash dev/services.sh storage
 ```
 
 Dans un troisième terminal :
 
 ```bash
-bash dev/demarrer.sh main
+bash dev/services.sh main
 ```
 
 Saisir le nom et le mot de passe de l'utilisateur Artemis déjà créé. Au premier démarrage uniquement, saisir également deux noms d'utilisateur et mots de passe de démonstration pour l'application. Les mots de passe ne s'affichent pas lors de la saisie. Les comptes existants ne sont pas remplacés si l'on change les valeurs saisies plus tard.
@@ -56,7 +58,7 @@ Saisir le nom et le mot de passe de l'utilisateur Artemis déjà créé. Au prem
 Dans un quatrième terminal :
 
 ```bash
-bash dev/demarrer.sh worker
+bash dev/services.sh worker
 ```
 
 Saisir les mêmes identifiants Artemis. Ouvrir ensuite [http://localhost:8080](http://localhost:8080) et se connecter avec un des comptes de l'application, pas avec le compte Artemis. Les comptes utilisés lors des tests automatisés isolés n'ont pas été créés dans votre dossier `data`.
