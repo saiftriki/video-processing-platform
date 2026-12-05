@@ -47,8 +47,8 @@ function Profile({ user, onUpdate, onExpired }) {
 
 function Videos({ onExpired }) {
     const [videos, setVideos] = useState([]); const [loading, setLoading] = useState(true); const [message, setMessage] = useState(''); const [file, setFile] = useState(null); const [uploading, setUploading] = useState(false);
-    const [dragging, setDragging] = useState(false);
-    const refreshRef = useRef(() => {}); const uploadRef = useRef(null); const fileInputRef = useRef(null);
+    const [dragging, setDragging] = useState(false); const [uploadProgress, setUploadProgress] = useState(0); const [uploadResult, setUploadResult] = useState(null);
+    const resultTimerRef = useRef(null); const refreshRef = useRef(() => {}); const uploadRef = useRef(null); const fileInputRef = useRef(null);
     useEffect(() => {
         let stopped = false; let timer; let controller; let running = false; let refreshPending = false;
         async function refresh() {
@@ -62,16 +62,34 @@ function Videos({ onExpired }) {
         refreshRef.current = refresh;
         const visible = () => { if (!document.hidden) refresh(); else clearTimeout(timer); };
         document.addEventListener('visibilitychange', visible); refresh();
-        return () => { stopped = true; clearTimeout(timer); controller?.abort(); uploadRef.current?.abort(); document.removeEventListener('visibilitychange', visible); };
+        return () => { stopped = true; clearTimeout(timer); clearTimeout(resultTimerRef.current); controller?.abort(); uploadRef.current?.abort(); document.removeEventListener('visibilitychange', visible); };
     }, []);
     async function upload(event) {
         event.preventDefault(); if (!file || uploading) return;
         if (!/\.(mp4|mov)$/i.test(file.name) || file.size <= 0 || file.size > 2147483648) { setMessage('Choose a non-empty MP4 or MOV file up to 2 GiB.'); return; }
-        setUploading(true); uploadRef.current = new AbortController();
-        try { await request('/api/upload-video', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', Filename: encodeURIComponent(file.name) }, body: file, signal: uploadRef.current.signal }); setFile(null); refreshRef.current(); }
-        catch (error) { if (error.name !== 'AbortError') { if (error.status === 401) onExpired(); else { setMessage(error.message); if (error.status === 503) refreshRef.current(); } } } finally { setUploading(false); }
+        setUploading(true); setUploadProgress(0); setUploadResult(null);
+        const xhr = new XMLHttpRequest(); uploadRef.current = xhr;
+        xhr.open('POST', '/api/upload-video');
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.setRequestHeader('Filename', encodeURIComponent(file.name));
+        xhr.upload.onprogress = event => { if (event.lengthComputable) setUploadProgress(Math.round(event.loaded * 100 / event.total)); };
+        xhr.onload = () => {
+            setUploading(false); uploadRef.current = null;
+            if (xhr.status >= 200 && xhr.status < 300) {
+                setFile(null); setUploadResult({ success: true, text: 'Upload complete' }); refreshRef.current();
+            } else {
+                let text = xhr.status === 401 ? 'Unauthorized' : 'Upload failed. Please try again.';
+                try { text = xhr.status === 401 ? text : JSON.parse(xhr.responseText).message || text; } catch { /* keep the default message */ }
+                setUploadResult({ success: false, text });
+                if (xhr.status === 503) refreshRef.current();
+            }
+            resultTimerRef.current = setTimeout(() => { setUploadResult(null); if (xhr.status === 401) onExpired(); }, 3000);
+        };
+        xhr.onerror = () => { setUploading(false); uploadRef.current = null; setUploadResult({ success: false, text: 'Unable to connect. Please try again.' }); resultTimerRef.current = setTimeout(() => setUploadResult(null), 3000); };
+        xhr.onabort = () => { setUploading(false); uploadRef.current = null; };
+        xhr.send(file);
     }
-    return <main className="content"><form className={`upload${dragging ? ' upload--dragging' : ''}`} onSubmit={upload} onDragOver={e => { e.preventDefault(); if (!uploading && e.dataTransfer.types.includes('Files')) setDragging(true); }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }} onDrop={e => { e.preventDefault(); setDragging(false); if (!uploading && e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]); }}><button type="button" className="choose-icon" disabled={uploading} onClick={() => fileInputRef.current.click()} aria-label="Choose a video file"><svg width="60" height="60" viewBox="0 0 31 31" aria-hidden="true" fill="none" stroke="#0d3046" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"><path d="M24.498 18.507 L24.494 22.507 C24.494 23.038 24.283 23.546 23.907 23.921 23.532 24.296 23.023 24.506 22.493 24.506 L8.493 24.494 C7.962 24.494 7.454 24.283 7.079 23.907 6.704 23.532 6.494 23.023 6.494 22.493 L6.498 18.493" /><path d="M20.503 11.504 L15.507 6.5 10.503 11.496" /><path d="M15.507 6.5 L15.498 18.5" /></svg></button><div className="choose"><button type="button" className="choose-file" disabled={uploading} onClick={() => fileInputRef.current.click()}><strong>{file ? file.name : 'Choose a video file'}</strong>{!file && ' or drag and drop it here.'}</button>{file && !uploading && <button className="primary">Upload</button>}</div><input ref={fileInputRef} type="file" accept=".mp4,.mov" hidden onChange={e => { if (e.target.files.length) setFile(e.target.files[0]); e.target.value = ''; }} /><p>MP4 or MOV · Maximum file size: 2 GiB</p>{uploading && <p>Uploading… <button type="button" onClick={() => uploadRef.current?.abort()}>Cancel</button></p>}</form>
+    return <main className="content"><form className={`upload${dragging ? ' upload--dragging' : ''}${uploadResult ? (uploadResult.success ? ' upload--success' : ' upload--error') : ''}`} style={uploading ? { background: `linear-gradient(to right, #cce3f3 ${uploadProgress}%, white ${uploadProgress}%)` } : undefined} onSubmit={upload} onDragOver={e => { e.preventDefault(); if (!uploading && e.dataTransfer.types.includes('Files')) setDragging(true); }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }} onDrop={e => { e.preventDefault(); setDragging(false); if (!uploading && e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]); }}>{uploadResult ? <div className="upload-result" role="status">{uploadResult.text}</div> : <><button type="button" className="choose-icon" disabled={uploading} onClick={() => fileInputRef.current.click()} aria-label="Choose a video file"><svg width="60" height="60" viewBox="0 0 31 31" aria-hidden="true" fill="none" stroke="#0d3046" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"><path d="M24.498 18.507 L24.494 22.507 C24.494 23.038 24.283 23.546 23.907 23.921 23.532 24.296 23.023 24.506 22.493 24.506 L8.493 24.494 C7.962 24.494 7.454 24.283 7.079 23.907 6.704 23.532 6.494 23.023 6.494 22.493 L6.498 18.493" /><path d="M20.503 11.504 L15.507 6.5 10.503 11.496" /><path d="M15.507 6.5 L15.498 18.5" /></svg></button>{uploading && <div className="upload-percentage" role="status">{uploadProgress}%</div>}{!uploading && <div className="choose"><button type="button" className="choose-file" disabled={uploading} onClick={() => fileInputRef.current.click()}><strong>{file ? file.name : 'Choose a video file'}</strong>{!file && ' or drag and drop it here.'}</button>{file && !uploading && <button className="primary">Upload</button>}</div>}<input ref={fileInputRef} type="file" accept=".mp4,.mov" hidden onChange={e => { if (e.target.files.length) setFile(e.target.files[0]); e.target.value = ''; }} />{!uploading && <p>MP4 or MOV · Maximum file size: 2 GiB</p>}{uploading && <p className="upload-status">{uploadProgress === 100 ? 'Finishing upload' : 'Uploading'} <strong>{file.name}</strong> <button className="upload-cancel" type="button" onClick={() => uploadRef.current?.abort()}>Cancel</button></p>}</>}</form>
         <h2>Your Videos</h2>{message && <p className="error" role="status">{message}</p>}{loading ? <p>Loading…</p> : !videos.length ? <p>You have not uploaded any videos yet. Choose a video above to get started.</p> : videos.map(video => <VideoCard key={video.videoId} video={video} refresh={() => refreshRef.current()} onExpired={onExpired} />)}</main>;
 }
 

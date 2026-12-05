@@ -40,7 +40,7 @@ public final class VideoController {
     }
 
     public void list(HttpExchange exchange, Session session) throws IOException {
-        HttpResponse.json(exchange, mapper, 200, db.findVideosByUser(session.userId()).stream().map(this::publicVideo).toList());
+        HttpResponse.json(exchange, mapper, 200, db.findVideosByUser(session.userId()).stream().sorted(java.util.Comparator.comparingInt(Video::id).reversed()).map(this::publicVideo).toList());
     }
 
     public void resize(HttpExchange exchange, Session session) throws IOException {

@@ -11,3 +11,6 @@
 .video,.resize-dialog,.resize-list p{border-radius:7px}.thumbnail{border-radius:6px}.primary,.resize-list p a,.resize-list p button,.resize-fields input:not([type=file]){border-radius:6px}
 .resize-fields input:not([type=file]){padding-left:12px;padding-right:12px}
 .resize-fields input::placeholder{color:#aaa;opacity:1}
+.upload{min-height:180px}.upload-percentage{font-size:20px;font-weight:bold}.upload .upload-status{font-size:16px;color:#555;margin-top:20px}.upload-cancel{background:#e74c3c;color:white;border:0;border-radius:5px;padding:7px 12px}.upload--success,.upload--error{display:grid;place-items:center;min-height:180px}.upload--success{background:#bce8ce;color:#1b663a}.upload--error{background:#dd7681;color:#722d35}.upload-result{font-size:28px;font-weight:bold}
+.upload{height:190px;overflow:auto}.upload--success,.upload--error{height:190px}
+.upload{padding:16px 26px}.upload .upload-status{margin:8px 0 0}.upload-percentage{line-height:1.2}
