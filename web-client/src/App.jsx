@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, Route, Routes } from 'react-router';
 import { asset, json, request } from './api.js';
 
 function App() {
     const [user, setUser] = useState(null);
     const [checking, setChecking] = useState(true);
-    const [page, setPage] = useState('videos');
     const [notice, setNotice] = useState('');
-    const expired = () => { setUser(null); setPage('videos'); };
+    const expired = () => setUser(null);
     useEffect(() => {
         const controller = new AbortController();
         request('/api/user', { signal: controller.signal }).then(setUser).catch(error => {
@@ -18,9 +18,14 @@ function App() {
         try { await request('/api/logout', { method: 'DELETE' }); expired(); }
         catch (error) { if (error.status === 401) expired(); else setNotice(error.message); }
     }
-    return <><header className="header"><button className="home" onClick={() => setPage('videos')}>HOME</button>{user && <nav><button onClick={() => setPage('profile')}>Profile</button><button onClick={logout}>Logout</button></nav>}</header>
+    return <><header className="header"><Link className="home" to="/">HOME</Link>{user && <nav><Link to="/profile">Profile</Link><button onClick={logout}>Logout</button></nav>}</header>
         {notice && <div className="notice" role="alert">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss">×</button></div>}
-        {checking ? <p className="center">Loading…</p> : !user ? <Login onLogin={setUser} /> : page === 'profile' ? <Profile user={user} onUpdate={setUser} onExpired={expired} /> : <Videos onExpired={expired} />}</>;
+        {checking ? <p className="center">Loading…</p> : <Routes>
+            <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login onLogin={setUser} />} />
+            <Route path="/" element={user ? <Videos onExpired={expired} /> : <Navigate to="/login" replace />} />
+            <Route path="/profile" element={user ? <Profile user={user} onUpdate={setUser} onExpired={expired} /> : <Navigate to="/login" replace />} />
+            <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace />} />
+        </Routes>}</>;
 }
 
 function Login({ onLogin }) {
@@ -42,7 +47,7 @@ function Profile({ user, onUpdate, onExpired }) {
         try { const data = { name, username }; if (password) data.password = password; await request('/api/user', json('PUT', data)); onUpdate({ ...user, name, username }); setPassword(''); setMessage('Profile updated.'); }
         catch (error) { if (error.status === 401) onExpired(); else setMessage(error.message); } finally { setBusy(false); }
     }
-    return <main className="form-panel"><form onSubmit={submit}><h1>Profile</h1><label>Name<input required value={name} onChange={e => setName(e.target.value)} /></label><label>Username<input required autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} /></label><label>New password (optional)<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></label>{message && <p role="status">{message}</p>}<div className="right"><button className="primary" disabled={busy}>Save</button></div></form></main>;
+    return <main className="form-panel profile-panel"><form onSubmit={submit}><h1>Profile</h1><label>Name<input required value={name} onChange={e => setName(e.target.value)} /></label><label>Username<input required autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} /></label><label>New password (optional)<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /></label>{message && <p role="status">{message}</p>}<div className="right"><button className="primary" disabled={busy}>Save</button></div></form></main>;
 }
 
 function Videos({ onExpired }) {
