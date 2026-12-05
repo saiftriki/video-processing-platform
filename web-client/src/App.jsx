@@ -37,7 +37,7 @@ function Login({ onLogin }) {
         catch (err) { setError(err.status === 401 ? 'Username or password is incorrect.' : err.message); }
         finally { setBusy(false); }
     }
-    return <main className="form-panel"><form onSubmit={submit}><h1>Login</h1><label>Username<input required autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} /></label><label>Password<input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>{error && <p className="error" role="alert">{error}</p>}<div className="right"><button className="primary" disabled={busy}>{busy ? 'Logging in…' : 'Login'}</button></div></form></main>;
+    return <main className="form-panel profile-panel login-panel"><form onSubmit={submit}><h1>Login</h1><label>Username<input required autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} /></label><label>Password<input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>{error && <p className="error" role="alert">{error}</p>}<div className="right"><button className="primary" disabled={busy}>{busy ? 'Logging in…' : 'Login'}</button></div></form></main>;
 }
 
 function Profile({ user, onUpdate, onExpired }) {

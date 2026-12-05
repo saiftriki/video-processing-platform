@@ -15,4 +15,6 @@
 .upload{height:190px;overflow:auto}.upload--success,.upload--error{height:190px}
 .upload{padding:16px 26px}.upload .upload-status{margin:8px 0 0}.upload-percentage{line-height:1.2}
 .profile-panel{border-radius:7px;color:#555}.profile-panel h1{font-size:22px;color:#4b5563}.profile-panel label{font-size:16px;color:#4b5563}.profile-panel input:not([type=file]){border-radius:6px;color:#333;font-size:16px;font-weight:normal}.profile-panel .primary{font-size:15px}
+.login-panel input:autofill{box-shadow:0 0 0 1000px white inset;-webkit-text-fill-color:#333;font-weight:400}
+.login-panel input:-webkit-autofill{box-shadow:0 0 0 1000px white inset;-webkit-text-fill-color:#333;font-weight:400}
 .header nav{display:flex;align-items:center}.header a{text-decoration:none;color:#555;padding:7px 10px}.header .home{padding:7px 0;color:#3498db}
