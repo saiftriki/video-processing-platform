@@ -33,7 +33,7 @@ Le Main Server sert ensuite le contenu de `web-client/dist`. Relancer le build d
 
 ## Démarrer
 
-Pour tout démarrer depuis la racine, utiliser `bash dev/services.sh all`. Les journaux sont dans `runtime/services/`. Pour arrêter ces services, utiliser `bash dev/services.sh stop`. Le worker est contrôlé par sa présence, sans vérification de disponibilité JMS.
+Pour tout démarrer depuis la racine, utiliser `bash dev/services.sh all`. Les journaux sont dans `runtime/services/`. Pour arrêter ces services, utiliser `bash dev/services.sh stop`. Par défaut, un worker est lancé. Pour en lancer plusieurs, utiliser par exemple `bash dev/services.sh all --workers 2` (de 1 à 99). Chaque worker possède son identité, son dossier temporaire et son journal dans `runtime/services/`. La commande `stop` arrête tous les workers lancés par le script avant les autres services. Les workers sont contrôlés par leur présence, sans vérification de disponibilité JMS. Les configurations générées restent dans `runtime/services/`.
 
 Pour lancer les services individuellement, ouvrir quatre terminaux à la racine et lancer, dans cet ordre :
 
