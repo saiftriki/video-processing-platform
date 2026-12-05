@@ -40,6 +40,8 @@ Navigateur <-- REST --> Main Server -- JMS --> Artemis --> Video Workers
 
 Sous Linux, installer Java 21, Maven 3.9, Node.js 22, npm, FFmpeg et FFprobe. Une instance ActiveMQ Artemis 2.53.0 doit être configurée dans `runtime/artemis`, avec authentification et les files `video.jobs` et `video.jobs.dlq`. Les versions de référence et la configuration du broker sont détaillées dans [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+Sous Windows, une distribution Linux avec [WSL 2](https://learn.microsoft.com/fr-fr/windows/wsl/install) peut servir d’environnement de lancement : installer ces outils et configurer Artemis dans la distribution, puis exécuter les commandes depuis son terminal. Cette possibilité n’a pas encore été testée sur ce projet.
+
 ### Compilation
 
 Depuis la racine du projet :
